@@ -1,0 +1,21 @@
+name = "Coupon shop: two people safely claim the last coupon"
+
+[database]
+url = "postgresql://postgres:postgres@localhost:5432/postgres"
+
+[app]
+command = "node server.js"
+url = "http://127.0.0.1:8080"
+env = { DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:{port}/postgres", PORT = "8080" }
+
+[[request]]
+name = "Asha"
+method = "POST"
+path = "/claim-safely"
+json = { code = "WELCOME", email = "asha@example.com" }
+
+[[request]]
+name = "Bilal"
+method = "POST"
+path = "/claim-safely"
+json = { code = "WELCOME", email = "bilal@example.com" }

@@ -1,0 +1,7 @@
+{
+  "name": "coupon-shop",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "pg": "^8.13.0" }
+}
