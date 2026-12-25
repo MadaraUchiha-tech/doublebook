@@ -49,6 +49,7 @@ def test_finds_races(scenario: Any, paths: tuple[str, str], kind: str) -> None:
         ("/leave/serializable?who=ana", "/leave/serializable?who=ben"),
         ("/audit?note=one", "/audit?note=two"),  # random keys and unrelated rows are not a race
         ("/withdraw/atomic?amount=10", "/audit?note=two"),
+        ("/audit/close", "/audit/if-open?note=two"),  # a random key that only one order leaves behind
     ],
 )
 def test_correct_code_is_not_reported(scenario: Any, paths: tuple[str, str]) -> None:

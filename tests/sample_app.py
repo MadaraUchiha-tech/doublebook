@@ -194,6 +194,22 @@ def audit(note: str) -> str:
     return "ok"
 
 
+@app.post("/audit/close")
+def close_audit() -> str:
+    with transaction() as conn:
+        conn.execute("UPDATE accounts SET balance = 0 WHERE id = 1")
+    return "ok"
+
+
+@app.post("/audit/if-open")
+def audit_if_open(note: str) -> str:
+    with transaction() as conn:
+        if not conn.execute("SELECT balance FROM accounts WHERE id = 1 FOR UPDATE").fetchone():
+            raise HTTPException(409, "closed")
+        conn.execute("INSERT INTO audit (note) VALUES (%s)", (note,))
+    return "ok"
+
+
 @app.get("/balance")
 def balance() -> int:
     with transaction() as conn:

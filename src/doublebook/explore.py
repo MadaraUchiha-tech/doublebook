@@ -196,9 +196,9 @@ class Explorer:
         for size in range(len(everyone) + 1):
             for order in itertools.permutations(everyone, size):
                 runs[order] = await self._run(actors=order)
-        full = tuple(everyone)
-        again = await self._run(actors=full)
-        self.db.mask_volatile(runs[full].rows, again.rows)
+                # Twice, because one order may leave a random value behind that another doesn't.
+                again = await self._run(actors=order)
+                self.db.mask_volatile(runs[order].rows, again.rows)
         self.serial_states = {order: self.db.comparable(run.rows) for order, run in runs.items()}
 
         for order, run in runs.items():
@@ -209,7 +209,7 @@ class Explorer:
                     f"at a time ({names}), so this isn't a race"
                 )
         if all(state == self.serial_states[()] for state in self.serial_states.values()):
-            got = runs[full].answers.items()
+            got = runs[tuple(everyone)].answers.items()
             answers = ", ".join(f"{self.runner.requests[a].name}: {r.status}" for a, r in got)
             raise PointlessError(
                 f"none of these requests changes any data, so there is nothing to check ({answers})"

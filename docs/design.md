@@ -31,7 +31,7 @@ The answers are now part of the result: a request may only report success if it 
 
 ## Values that always differ
 
-New IDs, timestamps and random UUIDs differ between any two runs. doublebook runs the same order twice and ignores the columns that changed. Columns filled from a sequence are always masked, because a rolled back insert uses up a number. Foreign keys that point to a masked ID are masked with it, unless they point to a row that existed before.
+New IDs, timestamps and random UUIDs differ between any two runs. doublebook runs every one-at-a-time order twice and ignores the columns that changed. (It used to repeat only one order, and raised a false alarm in an app where that order never saved the random value.) Columns filled from a sequence are always masked, because a rolled back insert uses up a number. Foreign keys that point to a masked ID are masked with it, unless they point to a row that existed before.
 
 ## Trying fewer orders
 
