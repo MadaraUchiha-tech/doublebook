@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>doublebook report</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#eef1f6, #171b26);
+  --sheet: light-dark(#ffffff, #1f2433);
+  --ink: light-dark(#1b2238, #e6e9f2);
+  --soft: light-dark(#59617a, #a0a8c0);
+  --rule: light-dark(#d5dae6, #343b50);
+  --a: light-dark(#1f56c4, #7fa8ff);
+  --b: light-dark(#a8480a, #ffa564);
+  --c: light-dark(#1b7a5a, #62d1a6);
+  --bad: light-dark(#b3192e, #ff8290);
+  --bad-wash: light-dark(#fdeaec, #40232d);
+  --good: light-dark(#1b7a5a, #62d1a6);
+}
+* { box-sizing: border-box }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif }
+main { max-width: 1060px; margin: 0 auto; padding: 40px 24px 72px }
+h1 { font-size: 34px; line-height: 1.15; font-weight: 700; margin: 0 0 6px; letter-spacing: -.01em; text-wrap: balance }
+h1.bad { color: var(--bad) } h1.good { color: var(--good) }
+h2 { font-size: 19px; font-weight: 700; margin: 40px 0 12px }
+p { margin: 0 0 8px; max-width: 72ch }
+.soft { color: var(--soft) }
+code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px }
+.why { font-size: 18px; margin: 22px 0 0 }
+.orders { display: grid; grid-template-columns: max-content 1fr max-content; gap: 10px 16px; align-items: center }
+.strip { display: flex; gap: 3px; min-width: 0 }
+.strip i { flex: 1; height: 26px; max-width: 46px; background: var(--who); border-radius: 3px }
+.strip i.save { box-shadow: inset 0 -8px 0 color-mix(in srgb, var(--ink) 45%, transparent) }
+.who0 { --who: var(--a) } .who1 { --who: var(--b) } .who2 { --who: var(--c) }
+.bar { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; flex-wrap: wrap }
+.bar input { flex: 1; min-width: 160px; accent-color: var(--a) }
+button { font: inherit; padding: 6px 14px; border: 1px solid var(--rule); background: var(--sheet); color: inherit; border-radius: 6px; cursor: pointer }
+button:hover { border-color: var(--soft) }
+:focus-visible { outline: 3px solid var(--a); outline-offset: 2px }
+.lanes { display: grid; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 8px 18px 18px; column-gap: 22px }
+.head { font-weight: 700; color: var(--who); padding: 10px 0 8px; border-bottom: 3px solid var(--who) }
+.head span { display: block; font-weight: 400; color: var(--soft); font-size: 13.5px; overflow-wrap: anywhere }
+.n { color: var(--soft); font-variant-numeric: tabular-nums; padding-top: 11px; text-align: right }
+.step { border-left: 4px solid var(--who); padding: 8px 0 8px 12px; margin-top: 6px; min-width: 0 }
+.step pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere }
+.step small { color: var(--soft); font-size: 13.5px }
+.step.failed small { color: var(--bad) }
+.alarm { background: var(--bad-wash); color: var(--bad); border-radius: 6px; padding: 8px 12px; margin-top: 6px; font-size: 14.5px }
+.later { opacity: .16 }
+.end { font-weight: 700; padding-top: 14px }
+.data { background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; overflow-x: auto; margin-bottom: 12px }
+table { border-collapse: collapse; width: 100%; font-size: 14px }
+th, td { text-align: left; padding: 8px 14px; white-space: nowrap }
+th { color: var(--soft); font-weight: 600; border-bottom: 1px solid var(--rule) }
+td { font-variant-numeric: tabular-nums } tr.bad td { background: var(--bad-wash) }
+footer { margin-top: 44px; color: var(--soft); font-size: 14.5px }
+@media (max-width: 640px) {
+  main { padding: 24px 14px 48px } h1 { font-size: 27px }
+  .orders { grid-template-columns: 1fr } .lanes { padding: 6px 10px 12px; column-gap: 10px } .step { padding-left: 8px } code, pre { font-size: 11.5px }
+}
+</style>
+<main id="main"></main>
+<script>
+const report = /*DATA*/null;
+const names = report.requests.map((r) => r.name);
+
+function el(tag, attributes = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attributes)) {
+    if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else if (value !== false && value != null) node.setAttribute(key, value === true ? "" : value);
+  }
+  node.append(...children.filter((c) => c != null));
+  return node;
+}
+
+function strip(run) {
+  const label = run.steps.map((s) => names[s.actor]).join(", ");
+  return el("div", { class: "strip", role: "img", "aria-label": `Order: ${label}` },
+    ...run.steps.map((s) => el("i", { class: `who${s.actor}${s.kind === "commit" ? " save" : ""}`, title: s.sql })));
+}
+
+function table(change) {
+  const rows = [...change.extra.map((r) => ["Shouldn't be there", r]), ...change.missing.map((r) => ["Missing", r])];
+  const keep = change.columns.map((_, i) => rows.some(([, r]) => r[i] != null && r[i] !== "" && r[i] !== "(new)"));
+  return el("div", { class: "data" }, el("table", {},
+    el("tr", {}, el("th", {}, change.table.replace(/^public\./, "")), ...change.columns.filter((_, i) => keep[i]).map((c) => el("th", {}, c))),
+    ...rows.map(([note, r]) => el("tr", { class: "bad" }, el("td", {}, note), ...r.filter((_, i) => keep[i]).map((v) => el("td", {}, v ?? "NULL"))))));
+}
+
+function lanes(finding) {
+  const run = finding.run, count = run.actors.length;
+  const grid = el("div", { class: "lanes", style: `grid-template-columns: 22px repeat(${count}, minmax(0, 1fr))` });
+  const put = (node, row, column) => { node.style.gridRow = row; node.style.gridColumn = column; grid.append(node); return node; };
+  report.requests.forEach((r, i) => put(el("div", { class: `head who${i}` }, r.name, el("span", {}, `${r.method} ${r.path}`)), 1, i + 2));
+  let row = 2;
+  const shown = run.steps.map((step, i) => {
+    const note = [step.waited ? "waited for a lock" : "", step.outcome].filter(Boolean).join(", ");
+    const nodes = [
+      put(el("div", { class: "n" }, String(i + 1)), row, 1),
+      put(el("div", { class: `step who${step.actor}${step.failed ? " failed" : ""}` }, el("pre", { title: step.full_sql }, step.sql), note ? el("small", {}, note) : null), row, step.actor + 2),
+    ];
+    row += 1;
+    if (i === finding.overtaken_at && finding.stale_step != null) {
+      const reader = run.steps[finding.stale_step].actor;
+      nodes.push(put(el("div", { class: "alarm" }, `What ${names[reader]} read in step ${finding.stale_step + 1} is now out of date.`), row, reader + 2));
+      row += 1;
+    }
+    return nodes;
+  });
+  const ends = run.actors.map((a) => put(el("div", { class: `end who${a}`, style: "color: var(--who)" }, `Answered ${run.answers[a].status}`), row, a + 2));
+
+  const total = run.steps.length;
+  const range = el("input", { type: "range", min: 0, max: total, value: total, "aria-label": "Step" });
+  const status = el("span", { class: "soft", "aria-live": "polite" });
+  const show = (at) => {
+    range.value = at;
+    shown.forEach((nodes, i) => nodes.forEach((n) => n.classList.toggle("later", i >= at)));
+    ends.forEach((n) => n.classList.toggle("later", at < total));
+    status.textContent = `Step ${at} of ${total}`;
+  };
+  range.addEventListener("input", () => show(+range.value));
+  const move = (by) => () => show(Math.max(0, Math.min(total, +range.value + by)));
+  show(total);
+  return [el("div", { class: "bar" }, el("button", { onclick: () => show(0) }, "Start over"), el("button", { onclick: move(-1) }, "Back"), el("button", { onclick: move(1) }, "Next"), range, status), grid];
+}
+
+const main = document.getElementById("main"), finding = report.finding;
+const effort = `Tried ${report.tried} orders with up to ${report.max_switches} interruptions` + (report.skipped ? `, and skipped ${report.skipped} that couldn't differ.` : ".") + (report.complete ? "" : " Stopped at the limit, so some orders are left to try.");
+main.append(el("p", { class: "soft" }, report.scenario));
+if (!finding) {
+  main.append(el("h1", { class: "good" }, "No race found"), el("p", {}, effort), el("h2", {}, "One at a time"), strip(report.one_at_a_time));
+} else {
+  main.append(el("h1", { class: "bad" }, `Race found: ${finding.kind.toLowerCase()}`), el("p", { class: "why" }, finding.why),
+    el("h2", {}, "The order that breaks it"),
+    el("div", { class: "orders" },
+      el("span", {}, "One at a time"), strip(report.one_at_a_time), el("strong", { style: "color: var(--good)" }, "correct"),
+      el("span", {}, "This order"), strip(finding.run), el("strong", { style: "color: var(--bad)" }, "wrong")),
+    el("p", { class: "soft", style: "margin-top: 10px" }, "Each block is one statement. A band along the bottom marks a COMMIT."),
+    el("h2", {}, "Step by step"), ...lanes(finding), el("h2", {}, "What went wrong"));
+  for (const [actor, status] of Object.entries(finding.expected_answers))
+    main.append(el("p", {}, `${names[actor]} was told ${finding.run.answers[actor].status}. One at a time, the answer is ${status}.`));
+  for (const [rule, rows] of Object.entries(finding.broken_rules)) main.append(el("p", {}, `Rule broken: ${rule} (${rows.length})`));
+  main.append(...finding.changes.map(table), el("h2", {}, "How to fix it"), el("p", {}, finding.fix),
+    el("footer", {}, `${effort} ${report.races} went wrong. This one went wrong again in ${finding.reproduced} of ${finding.replays} replays.`));
+}
+for (const run of report.server_errors) {
+  const failed = run.actors.filter((a) => run.answers[a].status >= 500).map((a) => names[a]).join(" and ");
+  const cause = run.steps.find((s) => s.failed)?.outcome;
+  main.append(el("h2", {}, "A request that crashes under contention"), el("p", {}, `${failed} got a server error only when another request was in the way. ${cause ? `PostgreSQL said: ${cause.replace("failed: ", "")}` : ""}`));
+}
+</script>
+</html>
