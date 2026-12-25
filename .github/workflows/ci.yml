@@ -1,0 +1,47 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions: { contents: read }
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run mypy
+
+  test:
+    name: Python ${{ matrix.python }}, PostgreSQL ${{ matrix.postgres }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { python: "3.11", postgres: "14" }
+          - { python: "3.13", postgres: "18" }
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}-alpine
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with: { python-version: "${{ matrix.python }}" }
+      - run: uv sync
+      - run: uv run pytest -n 4
+        env: { DOUBLEBOOK_TEST_URL: "postgresql://postgres:postgres@localhost:5432/postgres" }
+      - name: The Node.js example has a race, and its fixed version doesn't
+        working-directory: examples/coupon-shop-node
+        run: |
+          npm ci
+          code=0; uv run doublebook claim.toml || code=$?
+          test "$code" = 1
+          uv run doublebook claim-safely.toml
